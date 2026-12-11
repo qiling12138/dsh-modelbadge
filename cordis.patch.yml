@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-modelbadge
+      name: '@qiling12138/dsh-modelbadge'
+      config: {}

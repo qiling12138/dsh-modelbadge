@@ -1,0 +1,17 @@
+# ===== 发布分支只保留代码：开发期产物一律不入库 =====
+.01/
+.agents/
+AGENTS.md
+tests/
+
+# ===== 本地与 IDE =====
+.idea/
+*.log
+node_modules/
+
+# ===== 系统生成文件 =====
+.DS_Store
+Thumbs.db
+
+# ===== 构建产物（esbuild 生成不入库；npm publish 由 files 字段包含 lib/client.js） =====
+lib/

@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "title": "Model Badge",
+    "description": "Shows the current model in conversations and adds input history and `/`/`/k` quick snippets.",
+    "detail": "docs/DETAIL.md"
+  },
+  "settings.section.title": "Model Badge",
+  "toggle.badge.label": "Session model badge",
+  "toggle.badge.description": "Show the provider and model name beside each conversation.",
+  "toggle.history.label": "Input history",
+  "toggle.history.description": "Recall previously sent prompts with arrow keys on an empty input.",
+  "toggle.statusBar.label": "Input status bar",
+  "toggle.statusBar.description": "Show the model, connection and input state above the composer.",
+  "toggle.quickInput.label": "Quick snippets",
+  "toggle.quickInput.description": "Insert saved prompts with the `/` or `/k` trigger.",
+  "settings.snippets.title": "Quick snippets",
+  "settings.snippets.description": "The text is both the search/display label and what gets inserted on pick; edits take effect immediately.",
+  "settings.snippets.text": "Snippet text",
+  "settings.snippets.add": "Add snippet",
+  "settings.snippets.remove": "Remove",
+  "settings.snippets.empty": "No snippets yet — click \"Add snippet\" to start."
+}

@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "title": "模型标识",
+    "description": "在会话中显示当前模型，并提供输入历史与 `/`/`/k` 快捷语句。",
+    "detail": "docs/DETAIL.md"
+  },
+  "settings.section.title": "模型标识",
+  "toggle.badge.label": "会话模型标识",
+  "toggle.badge.description": "在每个会话旁显示厂商与模型名。",
+  "toggle.history.label": "输入历史",
+  "toggle.history.description": "输入框为空时用上下方向键回溯已发送的内容。",
+  "toggle.statusBar.label": "输入状态栏",
+  "toggle.statusBar.description": "在输入框上方显示模型、连接与输入状态。",
+  "toggle.quickInput.label": "快捷语句",
+  "toggle.quickInput.description": "通过 `/` 或 `/k` 触发插入已保存的提示词。",
+  "settings.snippets.title": "快捷语句管理",
+  "settings.snippets.description": "文本即显示与搜索的关键字，也是选中后回填输入框的内容；增删改即时生效。",
+  "settings.snippets.text": "语句文本",
+  "settings.snippets.add": "新增语句",
+  "settings.snippets.remove": "删除",
+  "settings.snippets.empty": "暂无语句，点“新增语句”开始。"
+}
