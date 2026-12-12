@@ -140,7 +140,6 @@ import { AUTO_FETCH_PROTOCOLS, RETRY_DEFAULT_CODES, RETRY_MODES, createVendor, v
       }
       let baseURLOverride = null // 让测试/UI 无需 config ref 即可设置值
       const lastApplied = new Map() // route → signature；避免重写相同 profile
-      const cache = new Map()
 
       const vendorList = () => {
         const list = settingsStore.getSnapshot().autoFetchVendors
@@ -170,7 +169,6 @@ import { AUTO_FETCH_PROTOCOLS, RETRY_DEFAULT_CODES, RETRY_MODES, createVendor, v
         if (baseURLOverride !== null && !vendorId) s.autoFetchBaseURL = baseURLOverride
         return s
       }
-      const cacheKey = (s, vendorId) => (vendorId || defaultVendorId() || 'none') + '|' + s.autoFetchRoute + '|' + normalizeBaseURL(s.autoFetchBaseURL)
 
       const controller = {
         deriveKeyRef,
@@ -210,7 +208,6 @@ import { AUTO_FETCH_PROTOCOLS, RETRY_DEFAULT_CODES, RETRY_MODES, createVendor, v
           updated[index] = next
           writeVendors(updated)
           lastApplied.delete(next.route)
-          cache.delete(cacheKey(vendorSnapshot(next), id))
           return next
         },
         removeVendor(id) {
@@ -219,7 +216,6 @@ import { AUTO_FETCH_PROTOCOLS, RETRY_DEFAULT_CODES, RETRY_MODES, createVendor, v
           if (!target) return false
           writeVendors(list.filter(v => !v || v.id !== id))
           lastApplied.delete(target.route)
-          cache.delete(cacheKey(vendorSnapshot(target), id))
           return true
         },
         /**
@@ -247,7 +243,6 @@ import { AUTO_FETCH_PROTOCOLS, RETRY_DEFAULT_CODES, RETRY_MODES, createVendor, v
           } catch (error) { return { ok: false, message: String(error) } }
           // applyToMenu 以 vendorId || route 为“未变化签名”缓存建键。
           lastApplied.delete(id || v.route)
-          cache.delete(cacheKey(vendorSnapshot(v), id))
           return { ok: true, route: v.route }
         },
         async removeVendorFromDsh(id) {
@@ -270,6 +265,28 @@ import { AUTO_FETCH_PROTOCOLS, RETRY_DEFAULT_CODES, RETRY_MODES, createVendor, v
           if (id) this.updateVendor(id, { checked })
           return checked
         },
+        // 打开对话框模型页时的刷新链路：仅当本卡开启 candidateAutoRefresh 才
+        // 拉取上游（writeToDsh 只管写入，不参与是否拉取的门控）。拉取到的模型
+        // 刷新本卡候选；若同时开启 writeToDsh，再把最新模型全集写回 DSH。
+        // 勾选意图按模型 id 映射到最新候选，避免索引漂移导致勾错模型。
+        async refreshMenu(vendorId) {
+          const id = vendorId || (vendorList()[0] && vendorList()[0].id)
+          const card = id ? vendorList().find(v => v && v.id === id) : null
+          if (!card || !card.enabled || !card.candidateAutoRefresh) return null
+          // 无时间缓存：每次打开模型页都真实探测上游。
+          const outcome = await this.discover(id)
+          if (!outcome || outcome.kind !== 'found' || !Array.isArray(outcome.models) || !outcome.models.length) return null
+          const candidates = mapUpstreamModels(outcome.models)
+          this.setCandidates(outcome.models, id)
+          const checkedIds = new Set((card.checked || []).map(i => card.candidates && card.candidates[i]).filter(Boolean).map(m => m && m.id))
+          const newChecked = candidates.reduce((acc, m, i) => { if (m && checkedIds.has(m.id)) acc.push(i); return acc }, [])
+          this.setChecked(newChecked, id)
+          // writeToDsh 只控制自动写入，与是否拉取无关。
+          if (card.writeToDsh) {
+            await this.applyToMenu(candidates, card.route, card.name, false, id)
+          }
+          return outcome
+        },
         addCandidate(raw, vendorId) {
           const [item] = mapUpstreamModels([raw])
           if (!item) return null
@@ -291,16 +308,10 @@ import { AUTO_FETCH_PROTOCOLS, RETRY_DEFAULT_CODES, RETRY_MODES, createVendor, v
           if (id) this.updateVendor(id, { writeToDsh: !!on })
         },
         setBaseURL(value) { baseURLOverride = value == null ? null : String(value); lastApplied.clear() },
-        async discover(force, vendorId) {
+        async discover(vendorId) {
           const s = snapshot(vendorId)
           if (!s) return { kind: 'refused', message: 'vendor not found' }
           if (!normalizeBaseURL(s.autoFetchBaseURL)) return { kind: 'refused', message: 'baseURL is empty' }
-          const key = cacheKey(s, vendorId)
-          const now = Date.now()
-          const hit = cache.get(key)
-          if (!force && hit && now - hit.at < (Number(s.autoFetchTtlMs) || 300000)) {
-            return { kind: 'found', models: hit.models, cached: true }
-          }
           try {
             const response = await fetch(DISCOVERY_ROUTE, {
               method: 'POST',
@@ -314,14 +325,13 @@ import { AUTO_FETCH_PROTOCOLS, RETRY_DEFAULT_CODES, RETRY_MODES, createVendor, v
               return { kind: 'refused', message }
             }
             const models = mapUpstreamModels(payload.models)
-            cache.set(key, { at: now, models })
             return { kind: 'found', models }
           } catch (error) {
             return { kind: 'refused', message: String(error) }
           }
         },
         // `force` 供显式的 Write 按钮使用：用户有意点击时必须生效，
-        // 即使自动写入开关关闭（该开关只管被动的菜单触发）。
+        // 即使自动写入开关关闭（该开关只管被动的模型页触发）。
         async applyToMenu(models, routeHint, nameHint, force, vendorId) {
           const s = snapshot(vendorId)
           if (!s) return { ok: false, message: 'vendor not found' }
@@ -391,29 +401,21 @@ import { AUTO_FETCH_PROTOCOLS, RETRY_DEFAULT_CODES, RETRY_MODES, createVendor, v
 
     // ---- 菜单打开时自动触发 ---------------------------------------------
     // option slot 是一个 LIST 贡献项，在模型菜单渲染时被调用。我们贡献一个
-    // 零视觉组件，其唯一职责是在挂载时发起一次新的发现（回写发生在 applyToMenu 中，
-    // 而非此处，因此探测失败绝不会破坏菜单）。强制刷新绕过 TTL 缓存，
-    // 使本菜单提供的模型反映上游此刻的状态。
+    // 零视觉组件，其唯一职责是在挂载时为开启 candidateAutoRefresh 的每张卡
+    // 触发一次 refreshMenu（拉取 + 回写在控制器里完成，失败不破坏菜单）。
     function createMenuAutoTrigger(autoFetch) {
       return function ModelBadgeAutoFetchSlot() {
         if (useEffect) {
           useEffect(() => {
             let alive = true
             const cards = (autoFetch.listVendors ? autoFetch.listVendors() : [])
-              .filter(v => v && v.enabled && (v.candidateAutoRefresh || v.writeToDsh))
+              .filter(v => v && v.enabled && v.candidateAutoRefresh)
             if (!cards.length) return undefined
             for (const card of cards) {
               const run = async () => {
                 try {
-                  const outcome = await autoFetch.discover(false, card.id)
-                  if (!alive || !outcome || outcome.kind !== 'found' || !Array.isArray(outcome.models) || !outcome.models.length) return
-                  if (card.candidateAutoRefresh) autoFetch.setCandidates(outcome.models, card.id)
-                  if (card.writeToDsh && Array.isArray(card.candidates) && card.candidates.length) {
-                    const checkedModels = (card.checked || []).map(i => card.candidates[i]).filter(Boolean)
-                    if (checkedModels.length) {
-                      await autoFetch.applyToMenu(checkedModels, card.route, card.name, false, card.id)
-                    }
-                  }
+                  if (!alive) return
+                  await autoFetch.refreshMenu(card.id)
                 } catch (_) { /* 自动触发绝不能破坏菜单 */ }
               }
               void run()

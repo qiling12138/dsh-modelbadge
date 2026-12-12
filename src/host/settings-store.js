@@ -85,7 +85,6 @@ function coerceVendor(value) {
   card.name = card.name.slice(0, 200)
   if (typeof card.baseURL !== 'string') card.baseURL = ''
   if (typeof card.apiKey !== 'string') card.apiKey = ''
-  if (!Number.isFinite(card.ttlMs) || card.ttlMs <= 0) card.ttlMs = 300000
   for (const key of ['enabled', 'writeToDsh', 'candidateAutoRefresh']) {
     if (typeof card[key] !== 'boolean') card[key] = createVendor()[key]
   }

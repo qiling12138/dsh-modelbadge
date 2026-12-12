@@ -297,7 +297,7 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
       const vendorId = vendor ? vendor.id : null
       const snap = vendor ? {
         autoFetchRoute: vendor.route, autoFetchName: vendor.name, autoFetchBaseURL: vendor.baseURL,
-        autoFetchProtocol: vendor.protocol, autoFetchApiKey: vendor.apiKey || '', autoFetchTtlMs: vendor.ttlMs,
+        autoFetchProtocol: vendor.protocol, autoFetchApiKey: vendor.apiKey || '',
         autoFetchWriteToDsh: vendor.writeToDsh, autoFetchRetryMode: vendor.retryMode,
         autoFetchRetryMaxRetries: vendor.retryMaxRetries, autoFetchRetryCodes: vendor.retryCodes,
         autoFetchRetryInitialDelayMs: vendor.retryInitialDelayMs, autoFetchRetryMaxDelayMs: vendor.retryMaxDelayMs,
@@ -435,7 +435,7 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
           setBusy('fetching')
           setMessage('')
         }
-        return Promise.resolve(ctrl.discover(force, vendorId)).then((outcome) => {
+        return Promise.resolve(ctrl.discover(vendorId)).then((outcome) => {
           if (!outcome || outcome.kind !== 'found' || !Array.isArray(outcome.models)) {
             if (force) setMessage(t('settings.autofetch.failed') + (outcome && outcome.message ? outcome.message : ''))
             return null
@@ -459,18 +459,12 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
       }
       if (useEffect) {
         useEffect(() => {
+          // 只在设置抽屉打开且 candidateAutoRefresh 开启时拉取一次上游；
+          // 无定时轮询、无 TTL（writeToDsh 只管写入，不参与拉取门控）。
           if (!candidateAutoRefreshOn || !editing || !ctrl) return undefined
           let alive = true
-          const pull = () => {
-            if (!alive) return
-            void fetchCandidates(false)
-          }
-          pull()
-          const timer = setInterval(pull, Math.max(1, Number(snap.autoFetchTtlMs) || 300000))
-          return () => {
-            alive = false
-            clearInterval(timer)
-          }
+          if (alive) void fetchCandidates(false)
+          return () => { alive = false }
         }, [candidateAutoRefreshOn, editing, ctrl])
       }
       const onAddManual = () => {

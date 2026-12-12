@@ -80,7 +80,6 @@ export const AUTO_FETCH_VENDOR_FIELDS = Object.freeze([
   { key: 'baseURL', defaultValue: '' },
   { key: 'apiKey', defaultValue: '' },
   { key: 'protocol', defaultValue: 'openai-completions' },
-  { key: 'ttlMs', defaultValue: 300000 },
   { key: 'enabled', defaultValue: true },
   { key: 'writeToDsh', defaultValue: false },
   { key: 'candidateAutoRefresh', defaultValue: false },

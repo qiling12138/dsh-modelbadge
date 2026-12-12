@@ -7,10 +7,12 @@
  * 通过 factory(require) 提供，声明为 external、不打包。顶层无 import/export。
  */
 import * as esbuild from 'esbuild'
-import { writeFile, mkdir } from 'node:fs/promises'
+import { writeFile, mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-const MODULE_ID = '@local/dsh-modelbadge'
+// 身份唯一真相源取 package.json name：信封 factory id 必须与包名一致，
+// 否则同一 client.js 会按两条身份路径各加载一次并抛 duplicate factory registration。
+const { name: MODULE_ID } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 const OUT = path.resolve('lib/client.js')
 
 const options = {

@@ -1,6 +1,6 @@
 {
   "name": "@qiling12138/dsh-modelbadge",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": false,
   "description": "DSH 会话模型标识插件：展示当前模型、输入历史、输入状态栏与快捷输入。",
   "type": "module",
