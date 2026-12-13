@@ -3,6 +3,10 @@
   "version": "1.0.2",
   "private": false,
   "description": "DSH 会话模型标识插件：展示当前模型、输入历史、输入状态栏与快捷输入。",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qiling12138/dsh-modelbadge"
+  },
   "type": "module",
   "scripts": {
     "build": "node scripts/build-client.mjs",
