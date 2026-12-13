@@ -1,0 +1,31 @@
+name: Publish to npm
+
+# 用 GitHub OIDC 向 npm 证明身份，无需在仓库存放 npm token。
+# npm 侧 Trusted Publisher 需指向本文件名（publish.yml）。
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+# OIDC 发布要求 id-token: write；contents 只读即可。
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # npm CLI >= 11.5.1 才支持 trusted publishing；Node 24 自带 11.x。
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - run: npm ci
+
+      # OIDC 环境下 npm 自动换取短期凭据，不要设置 NODE_AUTH_TOKEN。
+      - run: npm publish --access public
