@@ -14,7 +14,7 @@ export { Config } from '../feature/settings/config.js'
 // Cordis strict 模式要求 host 半边接触到的每个服务都要预先声明；
 // 否则访问 ctx.webServer 会在激活时抛错，整个插件静默启动失败
 // （即"装了但什么都不出现"的情形）。
-export const inject = ['webServer', 'connection']
+export const inject = ['webServer']
 
 import { SETTINGS_ROUTE, SETTINGS_DEFAULTS, MODEL_DISCOVERY_ROUTE } from '../common/types.js'
 import { settingsLoad, settingsSave } from './settings-store.js'
@@ -60,22 +60,10 @@ function readBody(req) {
 
 /**
  * 构建设置路由处理器。与注册逻辑分开，便于测试在没有真实 webServer 的情况下
- * 驱动 GET/POST/owner-guard。
+ * 驱动 GET/POST 与持久化。认证由注册处的 auth:'required' 承担，handler 只管业务。
  */
-export function settingsHandler(connection) {
+export function settingsHandler() {
   return async (req, res) => {
-    // WebServer 处理器只接收 (req, res) —— 不会传入 Peer。官方的 open-in-app
-    // 路由通过 ctx.connection 做认证，它施加 Host/Origin 栅栏与浏览器会话：
-    // 请求携带有效的 owner Peer 时返回 undefined，否则返回拒绝状态码。
-    if (!connection || typeof connection.requestRejection !== 'function') {
-      sendJson(res, 403, { ok: false, error: 'forbidden' })
-      return
-    }
-    const rejection = connection.requestRejection(req)
-    if (rejection !== undefined) {
-      sendJson(res, rejection, { ok: false, error: 'forbidden' })
-      return
-    }
     const { settingsLoad: load, settingsSave: save } = active()
     try {
       const method = (req?.method || 'GET').toUpperCase()
@@ -129,20 +117,12 @@ export function parseUpstreamModels(payload) {
 }
 
 /**
- * 带 owner 守卫的 {baseURL}/models 代理。apiKey 只出现在请求的
- * Authorization 头中，被转发给上游，绝不持久化、记录或在响应中回显。
+ * {baseURL}/models 代理。apiKey 只出现在请求的 Authorization 头中，
+ * 被转发给上游，绝不持久化、记录或在响应中回显。
+ * 认证（owner 守卫）由注册处的 auth:'required' 承担。
  */
-export function discoveryHandler(connection) {
+export function discoveryHandler() {
   return async (req, res) => {
-    if (!connection || typeof connection.requestRejection !== 'function') {
-      sendJson(res, 403, { ok: false, error: 'forbidden' })
-      return
-    }
-    const rejection = connection.requestRejection(req)
-    if (rejection !== undefined) {
-      sendJson(res, rejection, { ok: false, error: 'forbidden' })
-      return
-    }
     if ((req?.method || 'GET').toUpperCase() !== 'POST') {
       sendJson(res, 405, { ok: false, error: 'method not allowed' })
       return
@@ -193,10 +173,9 @@ export function apply(ctx, _config) {
   const webServer = ctx?.webServer
   if (!webServer?.register) return
 
-  const connection = ctx?.connection
   const routes = [
-    { kind: 'exact', path: ROUTE_PATH, handler: settingsHandler(connection) },
-    { kind: 'exact', path: DISCOVERY_PATH, handler: discoveryHandler(connection) },
+    { kind: 'exact', path: ROUTE_PATH, auth: 'required', handler: settingsHandler() },
+    { kind: 'exact', path: DISCOVERY_PATH, auth: 'required', handler: discoveryHandler() },
   ]
 
   for (const route of routes) {
