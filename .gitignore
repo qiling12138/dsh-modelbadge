@@ -15,3 +15,6 @@ Thumbs.db
 
 # ===== 构建产物（esbuild 生成不入库；npm publish 由 files 字段包含 lib/client.js） =====
 lib/
+
+# ===== 插件市场索引（由 scripts/generate-market-index.mjs 生成，发布时现做） =====
+site/

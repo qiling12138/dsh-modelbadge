@@ -32,3 +32,35 @@ jobs:
 
       # OIDC 环境下 npm 自动换取短期凭据，不要设置 NODE_AUTH_TOKEN。
       - run: npm publish --access public
+
+  # 发布成功后，重新生成插件市场索引并部署到 GitHub Pages。
+  # needs: publish 保证只有 npm 发布成功才更新索引，天然实现「随新版本自动更新」。
+  deploy-index:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # 用 npm registry 上已发布的版本重建索引；仅生成 site/ 下的静态文件。
+      - run: node scripts/generate-market-index.mjs
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
