@@ -1,6 +1,6 @@
 # dsh-modelbadge
 
-DSH（DeepSeek Harness）客户端 bundle 插件：在会话列表与输入框展示当前模型信息，提供输入历史、输入状态栏、`/`/`/k` 双入口快捷输入，并能从自定义端点自动获取模型、1:1 写入 DSH 模型菜单。
+DSH（DeepSeek Harness）客户端 bundle 插件：在会话列表与输入框展示当前模型信息，提供输入历史、输入状态栏、`/` 与 `/k` 双入口快捷输入，并能从自定义端点自动获取模型、1:1 写入 DSH 模型菜单。
 
 全部功能通过 DSH 官方 slot、inputTriggers 与 Remote 契约实现，不修改 DSH 核心、不读取输入框 DOM、不读写兄弟插件状态。
 
@@ -9,9 +9,10 @@ DSH（DeepSeek Harness）客户端 bundle 插件：在会话列表与输入框�
 | 板块 | 说明 |
 |------|------|
 | 会话模型标识 | 在每个会话行尾显示厂商与模型名 |
+| 进行中模型标识 | 在模型菜单中就地标记各会话占用状态，避开正在使用的模型 |
 | 输入历史 | 输入框为空时用上下方向键回溯已发送内容 |
 | 输入状态栏 | 在输入框上方显示当前模型、连接与输入状态 |
-| 四个功能开关 | 设置分区内开关，切换即时生效且重启保留 |
+| 五个功能开关 | 设置分区内开关，切换即时生效且重启保留 |
 | 快捷语句 | `/` 与 `/k` 触发插入已保存的提示词 |
 | 自动获取模型 | 探测自定义端点，把模型 1:1 写入 DSH 模型菜单 |
 
@@ -36,7 +37,7 @@ DSH（DeepSeek Harness）客户端 bundle 插件：在会话列表与输入框�
 dsh plugin --profile web add @qiling12138/dsh-modelbadge
 ```
 
-安装后在设置中启用即可；四个开关默认全开。
+安装后在设置中启用即可；五个开关默认全开。
 
 ## 开发
 
@@ -46,6 +47,7 @@ dsh plugin --profile web add @qiling12138/dsh-modelbadge
 npm install
 npm run build        # esbuild 构建 lib/client.js
 npm run build:watch  # 开发期：源码变更即重建，配合 DSH 客户端 HMR 自动重载
+npm test             # 先构建，再跑 Node 内置 node:test 全量单测
 ```
 
 构建依赖只有 `esbuild`（开发期）；运行时依赖由 DSH 平台提供（React、`@deepseek-ai/*`），不随包发布。

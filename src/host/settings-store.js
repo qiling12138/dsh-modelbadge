@@ -118,15 +118,22 @@ function coerceRules(value) {
   }
 }
 
+/** 排序窗口：只接受 1..720 的整数，否则回退默认 24。 */
+function coerceHours(value) {
+  const fallback = SETTINGS_DEFAULTS.recentSessionHours
+  return Number.isInteger(value) && value >= 1 && value <= 720 ? value : fallback
+}
+
 /** 把每个字段约束为其声明的类型，失败时回退到派生默认值。 */
 function clamp(input) {
   const out = { ...SETTINGS_DEFAULTS }
   if (!input || typeof input !== 'object') return out
-  for (const key of ['badgeEnabled', 'historyEnabled', 'statusBarEnabled', 'quickInputEnabled',
+  for (const key of ['badgeEnabled', 'historyEnabled', 'statusBarEnabled', 'quickInputEnabled', 'runningModelBadgeEnabled',
     'badgeAliasEnabled', 'statusBarAliasEnabled']) {
     if (typeof input[key] === 'boolean') out[key] = input[key]
   }
   if (Object.hasOwn(input, 'aliasRules')) out.aliasRules = coerceRules(input.aliasRules)
+  if (Object.hasOwn(input, 'recentSessionHours')) out.recentSessionHours = coerceHours(input.recentSessionHours)
   if (Object.hasOwn(input, SNIPPETS_FIELD)) out[SNIPPETS_FIELD] = coerceSnippets(input[SNIPPETS_FIELD])
   if (Object.hasOwn(input, AUTO_FETCH_VENDORS_FIELD)) {
     out[AUTO_FETCH_VENDORS_FIELD] = coerceVendors(input[AUTO_FETCH_VENDORS_FIELD])

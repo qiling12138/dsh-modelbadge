@@ -7,7 +7,7 @@
 export const TOGGLE_NAMESPACE = 'dsh-modelbadge'
 
 /**
- * 四个功能开关，集中声明于此，使 schema、UI 与 locale key 不会出现偏差。
+ * 五个功能开关，集中声明于此，使 schema、UI 与 locale key 不会出现偏差。
  * 只有顶层的 volatile 布尔字段会投影到浏览器并在重启后保留。
  *
  * @type {ReadonlyArray<{ key: string, labelKey: string, descriptionKey: string, defaultValue: boolean }>}
@@ -17,10 +17,11 @@ export const TOGGLE_FIELDS = Object.freeze([
   { key: 'historyEnabled', labelKey: 'toggle.history.label', descriptionKey: 'toggle.history.description', defaultValue: true },
   { key: 'statusBarEnabled', labelKey: 'toggle.statusBar.label', descriptionKey: 'toggle.statusBar.description', defaultValue: true },
   { key: 'quickInputEnabled', labelKey: 'toggle.quickInput.label', descriptionKey: 'toggle.quickInput.description', defaultValue: true },
+  { key: 'runningModelBadgeEnabled', labelKey: 'toggle.runningModel.label', descriptionKey: 'toggle.runningModel.description', defaultValue: true },
 ])
 
 /**
- * @typedef {{ badgeEnabled: boolean, historyEnabled: boolean, statusBarEnabled: boolean, quickInputEnabled: boolean }} ToggleConfig
+ * @typedef {{ badgeEnabled: boolean, historyEnabled: boolean, statusBarEnabled: boolean, quickInputEnabled: boolean, runningModelBadgeEnabled: boolean }} ToggleConfig
  */
 
 /**
@@ -28,15 +29,25 @@ export const TOGGLE_FIELDS = Object.freeze([
  * 不会出现偏差。经典脚本客户端入口无法导入本模块；它内联了一份完全一致的镜像，
  * 由 tests/client-entry.test.mjs 锁定。
  *
- * 这些字段与 TOGGLE_FIELDS 正交：四个开关通过 createGate 控制 slot 注册，
+ * 这些字段与 TOGGLE_FIELDS 正交：五个开关通过 createGate 控制 slot 注册，
  * 而 aliasRules 加两个别名开关控制已注册的 slot 是否应用 aliasRules。
  *
- * @type {ReadonlyArray<{ key: string, defaultValue: string | boolean }>}
+ * @type {ReadonlyArray<{ key: string, defaultValue: string | boolean | number }>}
  */
 export const DISPLAY_CONFIG_FIELDS = Object.freeze([
   { key: 'aliasRules', defaultValue: '[]' },
   { key: 'badgeAliasEnabled', defaultValue: true },
   { key: 'statusBarAliasEnabled', defaultValue: true },
+])
+
+/**
+ * 空闲模型排序窗口字段：统计最近 N 小时未归档会话的最后使用模型。
+ * 数字型配置字段在此单独声明，避免与 string/boolean 显示字段混淆。
+ *
+ * @type {ReadonlyArray<{ key: string, defaultValue: number }>}
+ */
+export const RANKING_CONFIG_FIELDS = Object.freeze([
+  { key: 'recentSessionHours', defaultValue: 24 },
 ])
 
 /**
@@ -202,7 +213,7 @@ export const SETTINGS_ROUTE = 'dsh-modelbadge/settings'
  * vendor 卡片内部；没有 flat 的旧式字段。
  */
 export const SETTINGS_DEFAULTS = Object.freeze({
-  ...Object.fromEntries([...TOGGLE_FIELDS, ...DISPLAY_CONFIG_FIELDS].map(f => [f.key, f.defaultValue])),
+  ...Object.fromEntries([...TOGGLE_FIELDS, ...DISPLAY_CONFIG_FIELDS, ...RANKING_CONFIG_FIELDS].map(f => [f.key, f.defaultValue])),
   [AUTO_FETCH_VENDORS_FIELD]: [],
   [SNIPPETS_FIELD]: [],
 })

@@ -1,7 +1,7 @@
 // 客户端模块：settingsUi。由构建迁移从经典脚本入口拆分而来；
 // 由 scripts/build-client.mjs 打包进 lib/client.js。
 import { ROUTE_RE } from './auto-fetch.js'
-import { LOCALE_NS, SETTINGS_DEFAULTS } from './constants.js'
+import { LOCALE_NS, RANKING_HOURS_KEY, SETTINGS_DEFAULTS } from './constants.js'
 import { callWriter, readRulesJson } from './gates.js'
 import { EMPTY_SNIPPETS } from './quick-input.js'
 import { Fragment, GearIcon, Switch, h, useEffect, useState, useStore } from './runtime.js'
@@ -14,6 +14,7 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         'settings.card.features': '功能开关',
         'settings.card.alias': '名称缩写',
         'settings.card.snippets': '快捷输入',
+        'settings.card.runningModel': '进行中模型标识',
         'settings.badgeAlias.label': '会话行尾简写开关',
         'settings.badgeAlias.description': '关闭后行尾显示完整的厂商·模型名',
         'settings.statusBarAlias.label': '对话框状态栏简写开关',
@@ -35,6 +36,10 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         'toggle.statusBar.description': '在输入框上方显示模型、连接与输入状态。',
         'toggle.quickInput.label': '快捷语句',
         'toggle.quickInput.description': '通过 `/` 或 `/k` 触发插入已保存的提示词。',
+        'toggle.runningModel.label': '进行中模型标识',
+        'toggle.runningModel.description': '在模型菜单中就地标记各会话占用状态，避开正在使用的模型。',
+        'settings.recentHours.label': '最近 n 小时',
+        'settings.recentHours.description': '仅统计最近 n 小时内未归档会话的最后使用模型，为全空闲模型排序；范围 1–720，默认 24。',
         'settings.snippets.title': '快捷语句管理',
         'settings.snippets.description': '文本即显示与搜索的关键字，也是选中后回填输入框的内容；增删改即时生效。',
         'settings.snippets.text': '语句文本',
@@ -112,6 +117,7 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         'settings.card.features': 'Features',
         'settings.card.alias': 'Name aliases',
         'settings.card.snippets': 'Quick input',
+        'settings.card.runningModel': 'Running model badge',
         'settings.badgeAlias.label': 'Row trailing alias switch',
         'settings.badgeAlias.description': 'Off shows the full provider and model in the row trailing badge',
         'settings.statusBarAlias.label': 'Composer status bar alias switch',
@@ -133,6 +139,10 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         'toggle.statusBar.description': 'Show the model, connection and input state above the composer.',
         'toggle.quickInput.label': 'Quick snippets',
         'toggle.quickInput.description': 'Insert saved prompts with the `/` or `/k` trigger.',
+        'toggle.runningModel.label': 'Running model badge',
+        'toggle.runningModel.description': 'Mark each model in-place with its session occupancy so you can avoid models in use.',
+        'settings.recentHours.label': 'Recent n hours',
+        'settings.recentHours.description': 'Rank idle models only by the last-used model of unarchived sessions within the recent n hours; range 1–720, default 24.',
         'settings.snippets.title': 'Quick snippets',
         'settings.snippets.description': 'The text is both the search/display label and what gets inserted on pick; edits take effect immediately.',
         'settings.snippets.text': 'Snippet text',
@@ -970,6 +980,30 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
       const onAddRule = () => writeRules([...rules, { from: '', to: '' }])
       const onRemoveRule = (index) => writeRules(rules.filter((_, i) => i !== index))
 
+      // 排序窗口：数字输入，双侧 clamp（UI 与 Host 各一次）；非法值不写入。
+      const hoursValue = value[RANKING_HOURS_KEY]
+      const hoursClamped = Number.isInteger(hoursValue) && hoursValue >= 1 && hoursValue <= 720
+        ? hoursValue
+        : SETTINGS_DEFAULTS.recentSessionHours
+      const hoursRow = h('div', { 'data-block': 'rankingHours', className: 'mb-row' },
+        h('div', { className: 'mb-row-label' },
+          h('span', { className: 'mb-title' }, t('settings.recentHours.label')),
+          h('span', { className: 'mb-row-desc' }, t('settings.recentHours.description')),
+        ),
+        h('input', {
+          type: 'number', className: 'mb-input', 'data-field': RANKING_HOURS_KEY,
+          value: hoursClamped, min: 1, max: 720, step: 1, disabled,
+          onChange: (e) => {
+            try {
+              if (typeof p.setRecentSessionHours !== 'function') return
+              const raw = Number((e && e.target && e.target.value) || '')
+              const next = Number.isInteger(raw) && raw >= 1 && raw <= 720 ? raw : SETTINGS_DEFAULTS.recentSessionHours
+              void callWriter(p.setRecentSessionHours, next)
+            } catch (_) { /* 绝不让 React 处理器抛错 */ }
+          },
+        }),
+      )
+
       const switchRow = (name, field, labelKey, descKey, checked, onChange) => h('div', {
         'data-block': name,
         className: 'mb-row',
@@ -1027,12 +1061,25 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         { keyword: 'badge', labelKey: 'toggle.badge.label', descKey: 'toggle.badge.description' },
         { keyword: 'history', labelKey: 'toggle.history.label', descKey: 'toggle.history.description' },
         { keyword: 'statusBar', labelKey: 'toggle.statusBar.label', descKey: 'toggle.statusBar.description' },
-        { keyword: 'quickInput', labelKey: 'toggle.quickInput.label', descKey: 'toggle.quickInput.description' },
       ].map((row) => {
         const key = featureToggleKeys[row.keyword]
         const checked = key ? value[key] !== false : true
         return switchRow(row.keyword, key || row.keyword, row.labelKey, row.descKey, checked, onFeatureToggle(row.keyword))
       })
+
+      // 进行中模型标识开关作为末尾卡片标题行右侧的紧凑开关；卡片标题已带同名文案，body 不再重复一行。
+      const runningModelKey = featureToggleKeys.runningModelBadge || 'runningModelBadge'
+      const runningModelChecked = runningModelKey ? value[runningModelKey] !== false : true
+      const runningModelSwitch = Switch
+        ? h(Switch, { 'data-block': 'runningModelBadge', 'data-field': runningModelKey, checked: runningModelChecked, disabled, label: t('toggle.runningModel.label'), onChange: onFeatureToggle('runningModelBadge') })
+        : h('input', { type: 'checkbox', 'data-block': 'runningModelBadge', 'data-field': runningModelKey, checked: runningModelChecked, disabled, onChange: onFeatureToggle('runningModelBadge') })
+
+      // 快捷语句开关：作为「快捷输入」卡片标题行右侧的紧凑开关，锚点保持不变。
+      const quickInputKey = featureToggleKeys.quickInput || 'quickInput'
+      const quickInputChecked = quickInputKey ? value[quickInputKey] !== false : true
+      const quickInputSwitch = Switch
+        ? h(Switch, { 'data-block': 'quickInput', 'data-field': quickInputKey, checked: quickInputChecked, disabled, label: t('toggle.quickInput.label'), onChange: onFeatureToggle('quickInput') })
+        : h('input', { type: 'checkbox', 'data-block': 'quickInput', 'data-field': quickInputKey, checked: quickInputChecked, disabled, onChange: onFeatureToggle('quickInput') })
 
       // 快捷片段管理页面。入口始终可见（不受 quickInputEnabled 门控）：
       // 关闭触发器不应阻塞编辑。
@@ -1080,7 +1127,7 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
           h('div', { className: 'mb-title' }, t('settings.rules.title')),
           aliasRulesPage,
         ]),
-        card('settings.card.snippets', snippetPage),
+        card('settings.card.snippets', snippetPage, quickInputSwitch),
         card('settings.card.autofetch', h('div', { 'data-block': 'autoFetchList' },
           h('div', { className: 'mb-row-desc' }, t('settings.autofetch.description')),
           ...((Array.isArray(value.autoFetchVendors) ? value.autoFetchVendors : []).map(v =>
@@ -1094,6 +1141,7 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
             },
           }, t('settings.autofetch.addVendor')),
         )),
+        card('settings.card.runningModel', hoursRow, runningModelSwitch),
       ]
       const notes = []
       if (disabled) notes.push(h('div', { role: 'status', className: 'mb-status' }, t('settings.readonly')))

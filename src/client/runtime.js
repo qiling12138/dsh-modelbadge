@@ -36,17 +36,25 @@
     // 设置导航图标使用的官方齿轮图标（SettingsRoot 默认导航图标所用的同一个组件）。
     // 可选：回退到 unicode 齿轮字符。
     let GearIcon = null
+    // 会话行首状态点组件，模型菜单就地标记复用同款。
+    let StateDot = null
     try {
       if (typeof require === 'function') {
-        const primitives = require('@deepseek-ai/dsh-client-ui-primitives')
+        let primitives = null
+        try { primitives = require('@deepseek-ai/dsh-client-ui-primitives') } catch (_) { primitives = null }
+        if (!primitives || typeof primitives.StateDot !== 'function') {
+          try { primitives = require('@deepseek-ai/dsh-client-ui-primitives/client') } catch (_) { /* 保持现状 */ }
+        }
         if (primitives && typeof primitives.Switch === 'function') Switch = primitives.Switch
         if (primitives && typeof primitives.IconSettingsOutlineMedium === 'function') {
           GearIcon = primitives.IconSettingsOutlineMedium
         }
+        if (primitives && typeof primitives.StateDot === 'function') StateDot = primitives.StateDot
       }
     } catch (_) {
       Switch = null
       GearIcon = null
+      StateDot = null
     }
 
     /**
@@ -56,8 +64,9 @@
     const diag = {
       applied: false, section: false, icon: false, error: null,
       badge: false, statusBar: false, history: false, quickInput: false,
+      runningModelBadge: false,
     }
     try { window.__dshModelBadge = diag } catch (_) { /* 非浏览器环境 */ }
 
 
-export { Fragment, GearIcon, React, Switch, diag, h, useEffect, useState, useStore }
+export { Fragment, GearIcon, React, StateDot, Switch, diag, h, useEffect, useState, useStore }

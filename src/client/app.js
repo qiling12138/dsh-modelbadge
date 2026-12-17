@@ -1,12 +1,13 @@
 // 客户端模块：apply。由构建迁移从经典脚本入口拆分而来；
 // 由 scripts/build-client.mjs 打包进 lib/client.js。
 import { createAutoFetchController } from './auto-fetch.js'
-import { badgeApi, makeBadgeComponent, makeHoverBadgeComponent, makeStatusBarComponent } from './badge.js'
+import { badgeApi, makeBadgeComponent, makeHoverBadgeComponent, makeStatusBarComponent, selectionForSession } from './badge.js'
 import { createGate, featureSwitch, readToggle, registerSlot, storeToggleRef } from './gates.js'
 import { createHistoryController, makeHistoryBridgeComponent } from './history.js'
 import { createQuickSnippetStore, makeQuickInputSource } from './quick-input.js'
 import { registerMenuAutoFetch, registerSettingsSection } from './settings-registry.js'
-import { diag } from './runtime.js'
+import { diag, h, StateDot, useEffect, useState } from './runtime.js'
+import { collectModelStates, getModelRanks, makeModelLabelComponent } from './running-models.js'
 import { createSettingsStore } from './settings-store.js'
 import { bindT } from './settings-ui.js'
 
@@ -20,10 +21,10 @@ export function createClient(require) {
       inject: ['slots', 'locale', 'sessions', 'shortcuts', 'configForms'],
       apply(ctx, config) {
         try {
-          // 四个特性开关的 key 直接从 config 对象解析——
+          // 五个特性开关的 key 直接从 config 对象解析——
           // 本入口从不重复声明 TOGGLE_FIELDS 的名称。
           const featureToggleKeys = {}
-          for (const keyword of ['badge', 'history', 'statusBar', 'quickInput']) {
+          for (const keyword of ['badge', 'history', 'statusBar', 'quickInput', 'runningModelBadge']) {
             const key = Object.keys(config || {}).find(k => k.toLowerCase() === keyword.toLowerCase() + 'enabled')
             if (key) featureToggleKeys[keyword] = key
           }
@@ -210,6 +211,120 @@ export function createClient(require) {
               try { triggers = ctx.get && ctx.get('inputTriggers', false) } catch (error) { diag.error = String(error) }
               attach(triggers)
               return detach
+            }))
+          } catch (error) { diag.error = String(error) }
+
+          try {
+            // 进行中模型标识：就地读取状态服务，把「模型→关联会话状态」聚合结果
+            // 交给 label 槽组件，在模型选项行右侧渲染 StateDot。服务缺失时降级仅用
+            // sessions.list 的 running 字段（由 collectModelStates 内部处理）。
+            const sessionStatusRef = { current: null }
+            // 归档集合来源：官方 workspaces 服务（可选注入，缺失时按空集合降级）。
+            const workspacesRef = { current: null }
+            const statusListeners = new Set()
+            let serviceOff = null
+            let workspacesOff = null
+            // 组件可能早于状态服务挂载；此桥接维持稳定订阅集合，服务就绪后
+            // 由 attachStatus 订阅真实服务并扇出，确保实时刷新不漏早期组件。
+            const subscribeStatus = (fn) => {
+              statusListeners.add(fn)
+              return () => statusListeners.delete(fn)
+            }
+            const notifyStatus = () => {
+              for (const fn of [...statusListeners]) { try { fn() } catch (_) { /* 监听器安全 */ } }
+            }
+            const attachStatus = (service) => {
+              if (typeof serviceOff === 'function') { try { serviceOff() } catch (_) { /* 已销毁 */ } }
+              serviceOff = null
+              sessionStatusRef.current = service || null
+              if (service && typeof service.subscribe === 'function') {
+                try {
+                  serviceOff = service.subscribe(notifyStatus)
+                } catch (_) { /* 订阅失败不影响首次渲染 */ }
+              }
+            }
+            const attachWorkspaces = (service) => {
+              if (typeof workspacesOff === 'function') { try { workspacesOff() } catch (_) { /* 已销毁 */ } }
+              workspacesOff = null
+              workspacesRef.current = service || null
+              if (service && typeof service.subscribe === 'function') {
+                try { workspacesOff = service.subscribe(notifyStatus) } catch (_) { /* 订阅失败按静态快照处理 */ }
+              }
+            }
+            // 读取当前归档会话 id 集合，兼容 workspaces.list.getSnapshot() 与顶层 getSnapshot()。
+            const readArchivedIds = () => {
+              const service = workspacesRef.current
+              if (!service) return []
+              try {
+                const list = service.list && typeof service.list.getSnapshot === 'function'
+                  ? service.list.getSnapshot()
+                  : (typeof service.getSnapshot === 'function' ? service.getSnapshot() : null)
+                const ids = list && (list.archivedSessionIds || (list.value && list.value.archivedSessionIds))
+                return Array.isArray(ids) ? ids : []
+              } catch (_) { return [] }
+            }
+            // 排名键取会话 modelSelection 的 lastUsed（缺失退回 next），与状态标记口径分离。
+            const rankSelectionForSession = (id) => {
+              try {
+                const list = ctx.sessions && ctx.sessions.list && typeof ctx.sessions.list.getSnapshot === 'function'
+                  ? ctx.sessions.list.getSnapshot()
+                  : null
+                const projected = list && list.projectionsBySession ? list.projectionsBySession[id] : null
+                const snap = projected && projected.values ? projected.values.modelSelection : null
+                if (!snap) return null
+                return (snap.lastUsed || snap.next || null)
+              } catch (_) { return null }
+            }
+            const getStates = () => collectModelStates(
+              sessionStatusRef.current, ctx.sessions,
+              (id) => selectionForSession(badgeApi, ctx.sessions, id),
+              {
+                recentHours: settingsStore.getSnapshot().recentSessionHours,
+                archivedIds: readArchivedIds(),
+                rankSelectionForSession,
+              },
+            )
+            diag.runningModelBadge = readToggle(storeToggleRef(settingsStore, config, 'runningmodelbadge'))
+            cleanups.push(featureSwitch(storeToggleRef(settingsStore, config, 'runningmodelbadge'), () => {
+              const offSlot = registerSlot(
+                ctx,
+                'conversation.input.model.label',
+                {
+                  name: 'conversation.input.model.label',
+                  id: 'model-badge-running-model',
+                  inject: () => ({}),
+                },
+                makeModelLabelComponent({ h, StateDot, getStates, getRanks: getModelRanks, subscribe: subscribeStatus, useState, useEffect }),
+              )
+              let offStatus = null
+              let offWorkspaces = null
+              let offSettings = null
+              if (typeof ctx.inject === 'function') {
+                try {
+                  offStatus = ctx.inject(['uiSession.sessionStatus'], (scope) => {
+                    const service = scope && scope.get ? scope.get('uiSession.sessionStatus', false) : null
+                    attachStatus(service)
+                  })
+                } catch (_) { /* 服务仍未就绪，降级路径生效 */ }
+                try {
+                  offWorkspaces = ctx.inject(['workspaces'], (scope) => {
+                    const service = scope && scope.get ? scope.get('workspaces', false) : null
+                    attachWorkspaces(service)
+                  })
+                } catch (_) { /* workspaces 服务缺失，归档集合降级为空 */ }
+              }
+              try { offSettings = settingsStore.subscribe(notifyStatus) } catch (_) { /* 设置订阅失败不影响渲染 */ }
+              return () => {
+                if (typeof offSlot === 'function') { try { offSlot() } catch (_) { /* 已销毁 */ } }
+                attachStatus(null)
+                attachWorkspaces(null)
+                statusListeners.clear()
+                if (typeof offSettings === 'function') { try { offSettings() } catch (_) { /* 已销毁 */ } }
+                const off = typeof offStatus === 'function' ? offStatus : (offStatus && offStatus.dispose)
+                if (typeof off === 'function') { try { off() } catch (_) { /* 已销毁 */ } }
+                const offWs = typeof offWorkspaces === 'function' ? offWorkspaces : (offWorkspaces && offWorkspaces.dispose)
+                if (typeof offWs === 'function') { try { offWs() } catch (_) { /* 已销毁 */ } }
+              }
             }))
           } catch (error) { diag.error = String(error) }
 

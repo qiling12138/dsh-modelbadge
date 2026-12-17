@@ -17,6 +17,9 @@
     // tests/client-entry.test.mjs 锁定。浏览器侧无法通过 ESM import 它们。
     const SETTINGS_DIR = 'dsh-modelbadge'
     const SNIPPETS_FIELD = 'snippets'
+    // 空闲模型排序窗口字段——src/common/types.js RANKING_CONFIG_FIELDS 的镜像，
+    // 由 tests/client-entry.test.mjs 锁定。经典脚本无法 import ESM 常量。
+    const RANKING_HOURS_KEY = 'recentSessionHours'
     // Host 在 ctx.webServer 上注册的同源、文档相对路由。
     // 不在 /api 下：该前缀需要 Peer token，裸 fetch 会得到 401。
     const SETTINGS_ROUTE = 'dsh-modelbadge/settings'
@@ -30,8 +33,10 @@
       historyEnabled: true,
       statusBarEnabled: true,
       quickInputEnabled: true,
+      runningModelBadgeEnabled: true,
+      recentSessionHours: 24,
       autoFetchVendors: [],
       [SNIPPETS_FIELD]: [],
     }
 
-export { DISCOVERY_ROUTE, LOCALE_NS, SECTION_ID, SETTINGS_DEFAULTS, SETTINGS_DIR, SETTINGS_ROUTE, SNIPPETS_FIELD, TOGGLE_NAMESPACE }
+export { DISCOVERY_ROUTE, LOCALE_NS, RANKING_HOURS_KEY, SECTION_ID, SETTINGS_DEFAULTS, SETTINGS_DIR, SETTINGS_ROUTE, SNIPPETS_FIELD, TOGGLE_NAMESPACE }

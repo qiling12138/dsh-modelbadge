@@ -12,13 +12,13 @@
 
 import z from '@deepseek-ai/schemastery'
 
-import { TOGGLE_FIELDS, DISPLAY_CONFIG_FIELDS } from '../../common/types.js'
+import { TOGGLE_FIELDS, DISPLAY_CONFIG_FIELDS, RANKING_CONFIG_FIELDS } from '../../common/types.js'
 
 /**
  * 从 TOGGLE_FIELDS 构建 Config schema，使字段名不会不一致。
  * 返回的对象是适合 Host Loader 使用的原生 schemastery schema。
  *
- * @param {{ object: Function, boolean: Function }} [lib] - schema 库；默认为 schemastery。
+ * @param {{ object: Function, boolean: Function, string: Function, number: Function }} [lib] - schema 库；默认为 schemastery。
  * @returns {import('@deepseek-ai/schemastery').default} Config schema。
  */
 export function createConfig(lib = z) {
@@ -32,6 +32,10 @@ export function createConfig(lib = z) {
   for (const field of DISPLAY_CONFIG_FIELDS) {
     const schema = typeof field.defaultValue === 'boolean' ? lib.boolean() : lib.string()
     shape[field.key] = schema.default(field.defaultValue).volatile()
+  }
+  // 排序窗口是数字型配置，同样顶层 volatile 以投影到浏览器。
+  for (const field of RANKING_CONFIG_FIELDS) {
+    shape[field.key] = lib.number().default(field.defaultValue).volatile()
   }
   return lib.object(shape)
 }

@@ -13,6 +13,8 @@
   "toggle.statusBar.description": "Show the model, connection and input state above the composer.",
   "toggle.quickInput.label": "Quick snippets",
   "toggle.quickInput.description": "Insert saved prompts with the `/` or `/k` trigger.",
+  "toggle.runningModel.label": "Running model badge",
+  "toggle.runningModel.description": "Mark each model in-place with its session occupancy so you can avoid models in use.",
   "settings.snippets.title": "Quick snippets",
   "settings.snippets.description": "The text is both the search/display label and what gets inserted on pick; edits take effect immediately.",
   "settings.snippets.text": "Snippet text",

@@ -1,7 +1,7 @@
 // 客户端模块：registry。由构建迁移从经典脚本入口拆分而来；
 // 由 scripts/build-client.mjs 打包进 lib/client.js。
 import { createMenuAutoTrigger } from './auto-fetch.js'
-import { LOCALE_NS, SECTION_ID } from './constants.js'
+import { LOCALE_NS, RANKING_HOURS_KEY, SECTION_ID } from './constants.js'
 import { ALIAS_RULES_KEY, BADGE_ALIAS_KEY, STATUS_BAR_ALIAS_KEY } from './display.js'
 import { diag } from './runtime.js'
 import { IconComponent, SectionComponent } from './settings-ui.js'
@@ -59,6 +59,7 @@ import { IconComponent, SectionComponent } from './settings-ui.js'
           setAliasRules: (json) => form.set({ [ALIAS_RULES_KEY]: json }),
           setBadgeAliasEnabled: (on) => form.set({ [BADGE_ALIAS_KEY]: on }),
           setStatusBarAliasEnabled: (on) => form.set({ [STATUS_BAR_ALIAS_KEY]: on }),
+          setRecentSessionHours: (hours) => form.set({ [RANKING_HOURS_KEY]: hours }),
           setFeatureToggle: (key, on) => form.set({ [key]: on }),
         }
       }
