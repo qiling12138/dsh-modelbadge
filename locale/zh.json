@@ -15,6 +15,8 @@
   "toggle.quickInput.description": "通过 `/` 或 `/k` 触发插入已保存的提示词。",
   "toggle.runningModel.label": "进行中模型标识",
   "toggle.runningModel.description": "在模型菜单中就地标记各会话占用状态，避开正在使用的模型。",
+  "toggle.search.label": "会话内搜索",
+  "toggle.search.description": "在输入框上方显示查找栏，逐条定位并高亮当前会话消息中的关键词。",
   "settings.snippets.title": "快捷语句管理",
   "settings.snippets.description": "文本即显示与搜索的关键字，也是选中后回填输入框的内容；增删改即时生效。",
   "settings.snippets.text": "语句文本",

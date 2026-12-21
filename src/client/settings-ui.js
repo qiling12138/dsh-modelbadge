@@ -38,6 +38,8 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         'toggle.quickInput.description': '通过 `/` 或 `/k` 触发插入已保存的提示词。',
         'toggle.runningModel.label': '进行中模型标识',
         'toggle.runningModel.description': '在模型菜单中就地标记各会话占用状态，避开正在使用的模型。',
+        'toggle.search.label': '会话内搜索',
+        'toggle.search.description': '在输入框上方显示查找栏，逐条定位并高亮当前会话消息中的关键词。',
         'settings.recentHours.label': '最近 n 小时',
         'settings.recentHours.description': '仅统计最近 n 小时内未归档会话的最后使用模型，为全空闲模型排序；范围 1–720，默认 24。',
         'settings.snippets.title': '快捷语句管理',
@@ -111,6 +113,19 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         'settings.autofetch.failed': '操作失败：',
         'settings.autofetch.withdrawFailed': '关闭写入失败，DSH 侧供应商未能删除：',
         'settings.autofetch.invalidRoute': 'route 格式非法，须形如 proxy-workbuddy-cn。',
+        'search.placeholder': '查找当前会话…',
+        'search.noResult': '无结果',
+        'search.scope.all': '全部',
+        'search.scope.visible': '部分',
+        'search.scope.title': '查找范围：全部 / 仅可见内容（点击切换）',
+        'search.caseSensitive': '区分大小写 (Aa)',
+        'search.wholeWord': '全词匹配 (ab)',
+        'search.regex': '正则表达式 (.*)',
+        'search.invalidRegex': '正则无效，已按字面查找',
+        'search.open': '查找消息',
+        'search.close': '关闭查找',
+        'search.prev': '上一项',
+        'search.next': '下一项',
       },
       en: {
         'settings.section.title': 'Model Badge',
@@ -141,6 +156,8 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         'toggle.quickInput.description': 'Insert saved prompts with the `/` or `/k` trigger.',
         'toggle.runningModel.label': 'Running model badge',
         'toggle.runningModel.description': 'Mark each model in-place with its session occupancy so you can avoid models in use.',
+        'toggle.search.label': 'In-session search',
+        'toggle.search.description': 'Show a find bar above the composer to locate and highlight keywords in the current conversation.',
         'settings.recentHours.label': 'Recent n hours',
         'settings.recentHours.description': 'Rank idle models only by the last-used model of unarchived sessions within the recent n hours; range 1–720, default 24.',
         'settings.snippets.title': 'Quick snippets',
@@ -214,6 +231,19 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         'settings.autofetch.failed': 'Failed: ',
         'settings.autofetch.withdrawFailed': 'Could not turn off writing — the provider could not be removed from DSH: ',
         'settings.autofetch.invalidRoute': 'Invalid route format, e.g. proxy-workbuddy-cn.',
+        'search.placeholder': 'Find in this conversation…',
+        'search.noResult': 'No results',
+        'search.scope.all': 'All',
+        'search.scope.visible': 'Visible',
+        'search.scope.title': 'Search scope: All / Visible only (click to toggle)',
+        'search.caseSensitive': 'Match case (Aa)',
+        'search.wholeWord': 'Whole word (ab)',
+        'search.regex': 'Regular expression (.*)',
+        'search.invalidRegex': 'Invalid regex, searched literally',
+        'search.open': 'Find in conversation',
+        'search.close': 'Close find',
+        'search.prev': 'Previous match',
+        'search.next': 'Next match',
       },
     }
 
@@ -252,6 +282,12 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
       '[data-mb-settings] .mb-btn:disabled{opacity:.45;cursor:not-allowed;}',
       '[data-mb-settings] .mb-btn-sm{padding:4px 9px;font-size:12px;}',
       '[data-mb-settings] .mb-btn-add{align-self:flex-start;color:var(--mb-accent);border-color:var(--mb-accent);}',
+      '[data-mb-settings] .mb-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;flex:0 0 auto;border:1px solid var(--mb-border);border-radius:8px;background:var(--mb-bg-control);color:var(--mb-text);cursor:pointer;transition:border-color 120ms,color 120ms,background 120ms;}',
+      '[data-mb-settings] .mb-icon-btn:hover:not(:disabled){border-color:var(--mb-accent);color:var(--mb-accent);}',
+      '[data-mb-settings] .mb-icon-btn-add{color:var(--mb-accent);border-color:var(--mb-accent);}',
+      '[data-mb-settings] .mb-icon-btn-active{color:var(--mb-accent);border-color:var(--mb-accent);box-shadow:inset 0 0 0 1px var(--mb-accent);}',
+      '[data-mb-settings] .mb-icon-btn-danger:hover:not(:disabled){border-color:var(--mb-danger);color:var(--mb-danger);}',
+      '[data-mb-settings] .mb-icon-btn:disabled{opacity:.45;cursor:not-allowed;}',
       '[data-mb-settings] .mb-empty{color:var(--mb-text-muted);font-size:12px;font-style:italic;}',
       '[data-mb-settings] .mb-status,[data-mb-settings] .mb-alert{color:var(--mb-danger);font-size:12px;}',
       '[data-mb-settings] .mb-af-field{display:flex;flex-direction:column;gap:4px;}',
@@ -302,6 +338,37 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
      * 抽屉里的其他字段在“保存”前只保留在本地。所有 hook 都做了保护，
      * 因此在没有 React 时该入口保持惰性。
      */
+    // 操作图标统一走内联 SVG：stroke=currentColor 以继承按钮文字色，
+    // 不依赖官方 primitives（仅暴露 GearIcon/StateDot），零依赖且主题自适应。
+    function ActionIcon({ name }) {
+      const paths = {
+        edit: [h('path', { key: 'p', d: 'M4 20h4L20 8l-4-4L4 16v4z' }), h('path', { key: 'l', d: 'M14 6l4 4' })],
+        // 写入 DSH = 把候选模型落盘到本地模型菜单：向下入盘（与 fetch 拉取形成动作对）。
+        write: [h('path', { key: 'a', d: 'M12 4v12M7 11l5 5 5-5' }), h('path', { key: 'b', d: 'M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3' })],
+        trash: [h('path', { key: 'l', d: 'M4 7h16' }), h('path', { key: 'b', d: 'M9 7V4h6v3' }), h('path', { key: 'c', d: 'M6 7l1 13h10l1-13' }), h('path', { key: 'd', d: 'M10 11v5M14 11v5' })],
+        plus: [h('path', { key: 'h', d: 'M12 5v14' }), h('path', { key: 'v', d: 'M5 12h14' })],
+        // 刷新图标（环形-arrow）：获取可用模型按钮复用 fetch 键名，仅替换视觉。
+        fetch: [h('path', { key: 'head', d: 'M21 4v6h-6' }), h('path', { key: 'arc', d: 'M18.49 15a9 9 0 1 1-2.12-9.36L21 10' })],
+      }
+      return h('svg', {
+        width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': 'true', focusable: 'false',
+      }, ...(paths[name] || []))
+    }
+
+    // 普通函数（非组件）直接产出 button vnode：让 data-action 仍挂在宿主节点上，
+    // 与改动前的结构一致，vnode 遍历类的测试锚点不受影响。
+    function iconButton({ action, icon, label, onClick, disabled, extraClass, danger, active }) {
+      return h('button', {
+        type: 'button',
+        className: 'mb-icon-btn' + (danger ? ' mb-icon-btn-danger' : '') + (extraClass ? ' ' + extraClass : '') + (active ? ' mb-icon-btn-active' : ''),
+        'data-action': action, title: label, 'aria-label': label,
+        'aria-pressed': !!active,
+        disabled, onClick,
+      }, h(ActionIcon, { name: icon }))
+    }
+
     function AutoFetchCard(props) {
       const vendor = props && props.vendor ? props.vendor : null
       const vendorId = vendor ? vendor.id : null
@@ -408,6 +475,18 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         // 才翻转本地开关；否则 UI 会显示一个我们未能达到的状态，后续写入也会一直是关。
         if (on || !ctrl || typeof ctrl.deleteFromDsh !== 'function' || !id) {
           applyLocal()
+          // 关→开：立即把当前配置写入 DSH，不再等到下次打开模型菜单。
+          // 刷新开关开启时先刷新，用刷新返回的候选写入（闭包中的旧候选不可信）。
+          // busy 非空说明已有拉取/写入/撤销在途，跳过本次触发避免竞态。
+          if (on && !writeToDshOn && !busy) {
+            if (candidateAutoRefreshOn) {
+              void fetchCandidates(false).then((models) => {
+                if (Array.isArray(models) && models.length) void performWrite(models, models.map((_, i) => i))
+              })
+            } else {
+              void performWrite(candidates, checked)
+            }
+          }
           return
         }
         setBusy('withdrawing')
@@ -436,6 +515,11 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         })
         setApiKey(snap.autoFetchApiKey || '')
         setEditing(true)
+      }
+      // 铅笔按钮即开关：展开后再次点击收起抽屉。
+      const toggleEditor = () => {
+        if (editing) setEditing(false)
+        else openEditor()
       }
       const fetchCandidates = (force) => {
         if (!ctrl) return Promise.resolve(null)
@@ -466,6 +550,9 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         const on = typeof next === 'boolean' ? next : !!(next && next.target && next.target.checked)
         const id = vendorId || (ctrl && ctrl.listVendors()[0] && ctrl.listVendors()[0].id)
         if (id && ctrl && typeof ctrl.updateVendor === 'function') ctrl.updateVendor(id, { candidateAutoRefresh: on })
+        // 关→开：立即拉取一次候选（不写入 DSH）。fetchCandidates 内部已吞掉异常，
+        // 不会留下未处理的 Promise rejection。busy 非空时跳过，避免并发重入。
+        if (on && !candidateAutoRefreshOn && !busy) void fetchCandidates(false)
       }
       if (useEffect) {
         useEffect(() => {
@@ -519,16 +606,20 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
           setMessage(outcome && outcome.ok ? t('settings.autofetch.vendorRemoved') : t('settings.autofetch.failed') + (outcome && outcome.message ? outcome.message : ''))
         }).catch(() => setMessage(t('settings.autofetch.failed'))).finally(() => setBusy(''))
       }
-      const onWrite = () => {
-        if (!ctrl) return
-        const chosen = candidates.filter((_, i) => checked.indexOf(i) !== -1)
-        if (!chosen.length) return
+      // 手动「写入 DSH」按钮与开关关→开共用同一写入口径：
+      // 按 indices 过滤出勾选模型，force=true 显式写入，不受写入门控影响。
+      // 空选静默跳过（与手动按钮既有行为一致），返回 Promise 便于开关回调串联时序。
+      const performWrite = (models, indices) => {
+        if (!ctrl) return Promise.resolve(null)
+        const chosen = (Array.isArray(models) ? models : []).filter((_, i) => indices.indexOf(i) !== -1)
+        if (!chosen.length) return Promise.resolve(null)
         setBusy('writing')
         setMessage('')
-        void Promise.resolve(ctrl.applyToMenu(chosen, snap.autoFetchRoute, snap.autoFetchName, true, vendorId)).then((outcome) => {
+        return Promise.resolve(ctrl.applyToMenu(chosen, snap.autoFetchRoute, snap.autoFetchName, true, vendorId)).then((outcome) => {
           setMessage(outcome && outcome.ok ? t('settings.autofetch.ok') : t('settings.autofetch.failed') + (outcome && outcome.message ? outcome.message : ''))
         }).catch(() => setMessage(t('settings.autofetch.failed'))).finally(() => setBusy(''))
       }
+      const onWrite = () => { void performWrite(candidates, checked) }
 
       return h('div', { 'data-block': 'autoFetch', 'data-vendor-id': vendorId || '' },
         h('div', { className: 'mb-vendor-card' },
@@ -537,17 +628,18 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
             h('div', { className: 'mb-vendor-route' }, snap.autoFetchRoute || 'modelbadge'),
           ),
           h('div', { className: 'mb-row' },
-            h('button', {
-              type: 'button', className: 'mb-btn mb-btn-sm', 'data-action': 'autoFetchEdit', onClick: openEditor,
-            }, t('settings.autofetch.edit')),
-            h('button', {
-              type: 'button', className: 'mb-btn mb-btn-sm', 'data-action': 'autoFetchWrite',
+            iconButton({
+              action: 'autoFetchEdit', icon: 'edit', label: t('settings.autofetch.edit'), onClick: toggleEditor, active: editing,
+            }),
+            iconButton({
+              action: 'autoFetchWrite', icon: 'write',
+              label: busy === 'writing' ? t('settings.autofetch.fetching') : t('settings.autofetch.write'),
               disabled: !ctrl || !!busy || !candidates.length, onClick: onWrite,
-            }, busy === 'writing' ? t('settings.autofetch.fetching') : t('settings.autofetch.write')),
-            vendorId ? h('button', {
-              type: 'button', className: 'mb-btn mb-btn-sm', 'data-action': 'autoFetchVendorRemove',
-              disabled: !ctrl || !!busy, onClick: onRemove,
-            }, t('settings.autofetch.vendorDelete')) : null,
+            }),
+            vendorId ? iconButton({
+              action: 'autoFetchVendorRemove', icon: 'trash', label: t('settings.autofetch.vendorDelete'),
+              danger: true, disabled: !ctrl || !!busy, onClick: onRemove,
+            }) : null,
             Switch
               ? h(Switch, {
                 'data-field': 'autoFetchVendorWriteToDsh',
@@ -685,14 +777,15 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
                     type: 'checkbox', 'data-field': 'autoFetchCandidateAutoRefresh', checked: candidateAutoRefreshOn,
                     onChange: onCandidateAutoRefreshChange,
                   }),
-                h('button', {
-                  type: 'button', className: 'mb-btn mb-btn-sm', 'data-action': 'autoFetchManualToggle',
+                iconButton({
+                  action: 'autoFetchManualToggle', icon: 'plus', label: t('settings.autofetch.addModel'),
                   onClick: () => setManualOpen(!manualOpen),
-                }, t('settings.autofetch.addModel')),
-                h('button', {
-                  type: 'button', className: 'mb-btn mb-btn-sm mb-btn-add', 'data-action': 'autoFetchDiscover',
+                }),
+                iconButton({
+                  action: 'autoFetchDiscover', icon: 'fetch', extraClass: 'mb-icon-btn-add',
+                  label: busy === 'fetching' ? t('settings.autofetch.fetching') : t('settings.autofetch.fetch'),
                   disabled: !ctrl || !!busy, onClick: onFetch,
-                }, busy === 'fetching' ? t('settings.autofetch.fetching') : t('settings.autofetch.fetch')),
+                }),
               ),
               manualOpen ? h('div', { className: 'mb-drawer', 'data-block': 'autoFetchManual' },
                 h('div', { className: 'mb-drawer-body' },
@@ -1049,10 +1142,10 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
           placeholder: t('settings.rules.to'),
           onChange: (e) => onRuleEdit(index, 'to', e),
         }),
-        h('button', {
-          type: 'button', className: 'mb-btn mb-btn-sm', 'data-action': 'removeRule', 'data-index': index, disabled,
-          onClick: () => onRemoveRule(index),
-        }, t('settings.rules.remove')),
+        iconButton({
+          action: 'removeRule', icon: 'trash', label: t('settings.rules.remove'),
+          danger: true, disabled, onClick: () => onRemoveRule(index),
+        }),
       ))
 
       // 特性开关：值从同一快照读取，通过共享 form 写入。
@@ -1061,6 +1154,7 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
         { keyword: 'badge', labelKey: 'toggle.badge.label', descKey: 'toggle.badge.description' },
         { keyword: 'history', labelKey: 'toggle.history.label', descKey: 'toggle.history.description' },
         { keyword: 'statusBar', labelKey: 'toggle.statusBar.label', descKey: 'toggle.statusBar.description' },
+        { keyword: 'search', labelKey: 'toggle.search.label', descKey: 'toggle.search.description' },
       ].map((row) => {
         const key = featureToggleKeys[row.keyword]
         const checked = key ? value[key] !== false : true
@@ -1095,10 +1189,11 @@ import { AUTO_FETCH_PROTOCOLS, REASONING_LEVELS, RETRY_CHOICE_CODES, RETRY_DEFAU
             try { snippetStore && snippetStore.update(s.id, { text: (e && e.target && e.target.value) || '' }) } catch (_) {}
           },
         }),
-        h('button', {
-          type: 'button', className: 'mb-btn mb-btn-sm', 'data-action': 'removeSnippet', 'data-index': index, disabled: !snippetStore,
+        iconButton({
+          action: 'removeSnippet', icon: 'trash', label: t('settings.snippets.remove'),
+          danger: true, disabled: !snippetStore,
           onClick: () => { try { snippetStore && snippetStore.remove(s.id) } catch (_) {} },
-        }, t('settings.snippets.remove')),
+        }),
       ))
       const snippetPage = h('div', { 'data-block': 'quickSnippets' },
         h('div', { className: 'mb-row-desc' }, t('settings.snippets.description')),

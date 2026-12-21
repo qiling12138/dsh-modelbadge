@@ -6,10 +6,14 @@ import { createGate, featureSwitch, readToggle, registerSlot, storeToggleRef } f
 import { createHistoryController, makeHistoryBridgeComponent } from './history.js'
 import { createQuickSnippetStore, makeQuickInputSource } from './quick-input.js'
 import { registerMenuAutoFetch, registerSettingsSection } from './settings-registry.js'
-import { diag, h, StateDot, useEffect, useState } from './runtime.js'
-import { collectModelStates, getModelRanks, makeModelLabelComponent } from './running-models.js'
+import { createPortal, diag, Fragment, h, StateDot, useEffect, useState } from './runtime.js'
+import { collectModelStates, getModelActiveCounts, getModelRanks, makeModelLabelComponent } from './running-models.js'
 import { createSettingsStore } from './settings-store.js'
 import { bindT } from './settings-ui.js'
+import {
+  createBrowserController, createSearchStore, makeSearchKeyHandler,
+  makeSearchButtonComponent, SEARCH_SLOT_ID,
+} from './session-search.js'
 
 export function createClient(require) {
   return {
@@ -21,10 +25,10 @@ export function createClient(require) {
       inject: ['slots', 'locale', 'sessions', 'shortcuts', 'configForms'],
       apply(ctx, config) {
         try {
-          // 五个特性开关的 key 直接从 config 对象解析——
+          // 六个特性开关的 key 直接从 config 对象解析——
           // 本入口从不重复声明 TOGGLE_FIELDS 的名称。
           const featureToggleKeys = {}
-          for (const keyword of ['badge', 'history', 'statusBar', 'quickInput', 'runningModelBadge']) {
+          for (const keyword of ['badge', 'history', 'statusBar', 'quickInput', 'runningModelBadge', 'search']) {
             const key = Object.keys(config || {}).find(k => k.toLowerCase() === keyword.toLowerCase() + 'enabled')
             if (key) featureToggleKeys[keyword] = key
           }
@@ -85,6 +89,7 @@ export function createClient(require) {
           } catch (_) { /* ctx 可能被冻结 */ }
 
           const cleanups = []
+          let searchStore = null
           try {
             // 会话 badge：没有官方的 title-subtitle slot；最接近的有据可依席位
             // 是会话行尾的非交互单元格。
@@ -294,7 +299,7 @@ export function createClient(require) {
                   id: 'model-badge-running-model',
                   inject: () => ({}),
                 },
-                makeModelLabelComponent({ h, StateDot, getStates, getRanks: getModelRanks, subscribe: subscribeStatus, useState, useEffect }),
+                makeModelLabelComponent({ h, StateDot, getStates, getRanks: getModelRanks, getCounts: getModelActiveCounts, subscribe: subscribeStatus, useState, useEffect }),
               )
               let offStatus = null
               let offWorkspaces = null
@@ -329,12 +334,49 @@ export function createClient(require) {
           } catch (error) { diag.error = String(error) }
 
           try {
+            // 会话内查找（VSCode 风格）：右上角 utilities 的 🔍 按钮 + Ctrl+F
+            // 触发浮层查找栏，仅对当前会话消息 DOM 做字符级匹配，不触碰输入框
+            // 与兄弟插件。模块级 store 让按钮/快捷键/浮层共享一份状态。
+            diag.search = readToggle(storeToggleRef(settingsStore, config, 'search'))
+            searchStore = createSearchStore(createBrowserController())
+            // 浮层并入右上角按钮组件内部渲染（portal 到 body），不再注册 conversation.view：
+            // conversation.view 是 list 槽，每个注册项会渲染成会话视图 tab，浮层挂进去会多出空白标签页。
+            const ButtonComponent = makeSearchButtonComponent(searchStore, {
+              h, Fragment, useState, useEffect, createPortal, t: bindT(ctx),
+            })
+            cleanups.push(featureSwitch(storeToggleRef(settingsStore, config, 'search'), () => {
+              const offTrigger = registerSlot(
+                ctx,
+                'conversation.session.header.utilities',
+                {
+                  name: 'conversation.session.header.utilities',
+                  id: SEARCH_SLOT_ID,
+                  order: 6,
+                  inject: () => ({}),
+                },
+                ButtonComponent,
+              )
+              let offKeys = null
+              try {
+                offKeys = ctx.shortcuts && typeof ctx.shortcuts.observeFixedInput === 'function'
+                  ? ctx.shortcuts.observeFixedInput(makeSearchKeyHandler(searchStore))
+                  : null
+              } catch (error) { diag.error = String(error) }
+              return () => {
+                if (typeof offKeys === 'function') { try { offKeys() } catch (_) { /* 已销毁 */ } }
+                if (typeof offTrigger === 'function') { try { offTrigger() } catch (_) { /* 已销毁 */ } }
+              }
+            }))
+          } catch (error) { diag.error = String(error) }
+
+          try {
             // 单一 effect disposer 释放所有注册项以及门控的订阅句柄，
             // 因此卸载后不会残留任何存活的回调（T6）。
             ctx.effect(() => () => {
               for (const cleanup of cleanups) { try { cleanup() } catch (_) { /* 已销毁 */ } }
               try { gate.dispose() } catch (_) { /* 已销毁 */ }
               try { snippetStore.dispose() } catch (_) { /* 已销毁 */ }
+              try { searchStore.dispose() } catch (_) { /* 已销毁 */ }
             })
           } catch (_) { /* ctx.effect 失败绝不能冒泡到进程层 */ }
 

@@ -28,6 +28,19 @@
     const useEffect = React && typeof React.useEffect === 'function'
       ? React.useEffect.bind(React)
       : null
+    // 浮层用 createPortal 渲染到 body，避开会话头部 overflow 裁剪。
+    // 可选：缺失时浮层退回内联渲染（单测/非浏览器环境）。
+    let createPortal = null
+    try {
+      if (typeof require === 'function') {
+        const reactDom = require('react-dom')
+        if (reactDom && typeof reactDom.createPortal === 'function') {
+          createPortal = reactDom.createPortal.bind(reactDom)
+        }
+      }
+    } catch (_) {
+      createPortal = null
+    }
 
     // 官方平台 Switch（一个带滑动滑块的 role="switch" 按钮），
     // 启动时注入到网页浏览器模块表——无需修改 package.json 的 inject 配置。
@@ -69,4 +82,4 @@
     try { window.__dshModelBadge = diag } catch (_) { /* 非浏览器环境 */ }
 
 
-export { Fragment, GearIcon, React, StateDot, Switch, diag, h, useEffect, useState, useStore }
+export { Fragment, GearIcon, React, StateDot, Switch, createPortal, diag, h, useEffect, useState, useStore }

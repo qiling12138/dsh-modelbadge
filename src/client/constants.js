@@ -34,6 +34,7 @@
       statusBarEnabled: true,
       quickInputEnabled: true,
       runningModelBadgeEnabled: true,
+      searchEnabled: true,
       recentSessionHours: 24,
       autoFetchVendors: [],
       [SNIPPETS_FIELD]: [],
